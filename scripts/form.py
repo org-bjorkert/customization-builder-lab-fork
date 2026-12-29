@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the workflows Customize and Refresh in the user's builder fork.
+"""Write the workflows Customize and Update in the user's builder fork.
 
 Usage:
   form.py --find-target                             read the Setup form, give repo and branch
@@ -72,7 +72,7 @@ def find_target():
 def update(repo, catalog, target):
     where = os.environ["TARGET_REPO"], os.environ["TARGET_BRANCH"]
     names, state = selection.current(catalog, target, *where)
-    write(repo, make_workflow.REFRESH, make_workflow.render_refresh(*where))
+    write(repo, make_workflow.UPDATE, make_workflow.render_update(*where))
     old = write(repo, make_workflow.FORM, make_workflow.render_form(catalog, names, state, *where))
     link = f"https://github.com/{repo}/actions/workflows/{os.path.basename(make_workflow.FORM)}"
     new = [e["title"] for e in catalog["customizations"] if old and e["name"] not in boxes(old)]

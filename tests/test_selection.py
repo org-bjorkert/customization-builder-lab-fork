@@ -101,8 +101,17 @@ class Compose(unittest.TestCase):
         self.assertEqual(self.submit({**inputs, "now_line": True, "no_auth": False}), ("set", ["now_line", "profiles"]))
         self.assertEqual(self.submit({**inputs, "profiles": False, "no_auth": False}), ("set", []))
 
+    def test_update_keeps_what_is_installed(self):
+        self.assertEqual(self.submit({}), ("status", []))
+        self.install("profiles", "no_auth")
+        self.assertEqual(self.submit({}), ("set", ["no_auth", "profiles"]))
+        self.write(strip_lnl.BUILD_FILES[0], CALL + "  now_line\n")
+        self.assertEqual(self.submit({}), ("set", ["no_auth", "now_line", "profiles"]))
+        self.install("gone")
+        self.form_stops("gone", {})
+
     def test_no_placeholder_is_left(self):
-        for text in (self.form()[1], make_workflow.render_refresh("me/LoopWorkspace", "main")):
+        for text in (self.form()[1], make_workflow.render_update("me/LoopWorkspace", "main")):
             self.assertNotIn("@@", text)
 
     def test_old_form_stops(self):

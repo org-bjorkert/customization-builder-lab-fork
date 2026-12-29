@@ -11,12 +11,11 @@ Cloud.
 2. Add a secret `GH_PAT` to your fork (or to an organization you have access to):
    a classic token with the `repo` and `workflow` scopes, the same kind the Loop build uses. `workflow` is needed because the build workflow files are edited.
 3. Open the Actions tab in your fork and enable workflows.
-4. Run **Setup**. It reads which customizations you have on the branch you build from, including those in the build workflow, and creates the workflows Customize and Refresh in your fork. It changes nothing in your LoopWorkspace fork.
+4. Run **Setup**. It reads which customizations you have on the branch you build from, including those in the build workflow, and creates the workflows Update and Customize in your fork. It changes nothing in your LoopWorkspace fork.
    - `target_repo`: empty means `<your builder fork owner>/LoopWorkspace`. Otherwise give another fork as `owner/name`.
    - `target_branch`: the branch you build from. Defaults to `main`. Empty means the fork's default branch.
 5. Run **Customize**. What you have is already ticked.
    - Tick to add, untick to remove. The branch is made to match the boxes. Unticking every box removes all customizations.
-   - Run it without changing anything to get the latest patches, for example after Loop was updated.
    - If GitHub refuses the run, the form is old. Reload the page and try again.
 6. Read the job summary. It lists what was applied, what was not and why, and the warnings and notes for the applied customizations.
 7. Build from that branch:
@@ -29,11 +28,12 @@ After that:
 
 | To | Run |
 |---|---|
-| See new customizations in the list | Refresh, then reload the page and open Customize |
-| Add, remove or update customizations | Customize |
+| Get the latest patches for what you have, for example after Loop was updated | Update |
+| See new customizations in the list | Update, then reload the page and open Customize |
+| Add or remove customizations | Customize |
 | Use another repository or branch | Setup |
 
-Refresh also updates your fork of the builder, so **Sync fork** on GitHub is not needed. If you use it, choose **Update branch**. **Discard commits** removes Refresh and Customize, but not your customizations; run Setup to get them back.
+Update never changes which customizations you have. It also updates your fork of the builder, so **Sync fork** on GitHub is not needed. If you use it, choose **Update branch**. Only the list is then updated, not your patches. **Discard commits** removes Update and Customize, but not your customizations; run Setup to get them back.
 
 ## Moving from customizations in the build workflow
 
@@ -72,15 +72,15 @@ Other files in `patches/` are yours and are never changed. The trial applies the
 - Patch files are copied verbatim from upstream. The builder checks that they apply in order, not what they change.
 - The builder code from upstream runs with your `GH_PAT`.
 
-## How Refresh and Customize work
+## How Update and Customize work
 
-`refresh.yml` and `my-customizations.yml` in `.github/workflows` exist only in your fork, so a sync with upstream does not conflict with them. `scripts/form.py` writes them in Setup, in Refresh and at the end of each Customize run, for the repository and branch chosen in Setup. What is installed is read from that branch.
+`update.yml` and `my-customizations.yml` in `.github/workflows` exist only in your fork, so a sync with upstream does not conflict with them. `scripts/form.py` writes them in Setup and at the end of each Update and Customize run, for the repository and branch chosen in Setup. What is installed is read from that branch.
 
 `form_state` in Customize says what was installed when the form was written. It has a single value, so GitHub refuses a form from an old browser tab, and a run stops if the branch was changed in another way since.
 
 ## Development
 
-`scripts/make_workflow.py` generates `setup.yml` and holds the templates for Refresh and Customize. Run it after changing the templates; `--check` fails if `setup.yml` is out of date. The boxes come from `catalog.json` when the form is written. Set `BUILDER_REPO` to generate the workflow for a test copy of this repository.
+`scripts/make_workflow.py` generates `setup.yml` and holds the templates for Update and Customize. Run it after changing the templates; `--check` fails if `setup.yml` is out of date. The boxes come from `catalog.json` when the form is written. Set `BUILDER_REPO` to generate the workflow for a test copy of this repository.
 
 `python3 tests/test_selection.py` checks the form and migration logic in under a second. `tests/test_resolve.sh` checks patch resolution and needs a scratch checkout.
 

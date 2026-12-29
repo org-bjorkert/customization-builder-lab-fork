@@ -4,7 +4,7 @@ name: Setup
 #
 # Run from your own fork of this repository. Reads which customizations your
 # LoopWorkspace fork has on the branch you choose, and creates two workflows in
-# this fork: Customize, with those ticked, and Refresh, which updates the list.
+# this fork: Customize, with those ticked, and Update, which gets the latest patches.
 # Changes nothing in the LoopWorkspace fork.
 
 on:
@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   setup:
-    name: Create Refresh and Customize
+    name: Create Update and Customize
     runs-on: ubuntu-latest
     env:
       BUILDER_REPO: org-bjorkert/customization-builder-lab
@@ -77,7 +77,7 @@ jobs:
           path: target
           fetch-depth: 1
 
-      - name: Write Refresh and Customize
+      - name: Write Update and Customize
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: python3 builder/scripts/form.py builder/catalog.json target

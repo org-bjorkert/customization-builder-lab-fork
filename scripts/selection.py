@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Turn the form Customize into the SELECTION value.
+"""Decide what Update and Customize install: the SELECTION value.
 
 Usage: selection.py <catalog.json> <LoopWorkspace checkout>
 
 Reads the inputs as JSON from INPUTS_JSON and writes MODE (status or set) and
 SELECTION (comma-separated names in catalog order) to GITHUB_ENV.
 
-The branch is made to match the boxes, so unticked means removed. form_state says
+Update has no inputs and keeps what is installed. Customize makes the branch match
+its boxes, so unticked means removed. form_state says
 what was installed when the form was written, and the run stops if the branch has
 changed since. Customizations in the LnL commands of the build workflows count as
 installed; the commands are removed on publish.
@@ -84,19 +85,19 @@ def current(catalog, target, repo, branch):
 
 def compose(inputs, catalog, target, repo, branch):
     """Return (mode, names, messages for the summary)."""
-    if "form_state" not in inputs:
+    if inputs and "form_state" not in inputs:
         raise Stop("This form has been replaced. Reload the Actions page and run Setup, then Customize.")
     names, state = current(catalog, target, repo, branch)
-    if inputs["form_state"] != state:
+    if inputs and inputs["form_state"] != state:
         raise Stop("The branch has changed since the form was written. Reload the Customize page, "
                    "check the boxes and run again.")
     known = [e["name"] for e in catalog["customizations"]]
-    on = {k for k, v in inputs.items() if k != "form_state" and str(v).lower() == "true"}
+    on = {k for k, v in inputs.items() if k != "form_state" and str(v).lower() == "true"} if inputs else set(names)
     if on - set(known):
-        raise Stop(f"No longer available: {', '.join(sorted(on - set(known)))}. Untick to go on without.")
+        raise Stop(f"No longer available: {', '.join(sorted(on - set(known)))}. Untick in Customize to go on without.")
     wanted = [n for n in known if n in on]
     if not wanted and not names:
-        return "status", [], ["Nothing is installed and no box is ticked."]
+        return "status", [], ["Nothing is installed and no customization is chosen."]
     messages = [f"{label}: {', '.join(n)}" for label, n in (
         ("To add", [n for n in wanted if n not in names]),
         ("To remove", [n for n in names if n not in wanted]),
