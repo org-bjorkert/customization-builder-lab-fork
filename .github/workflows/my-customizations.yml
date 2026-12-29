@@ -4,6 +4,10 @@ name: My customizations
 #
 # The ticked boxes are what is installed. A run makes the branch match the boxes:
 # tick to add, untick to remove, change nothing to update the patches.
+#
+# The patches are committed to the branch you build from. The LnL customization
+# commands are removed from build_loop.yml and build_loop_auto.yml on that
+# branch, so the patches in patches/ are the only source.
 
 on:
   workflow_dispatch:
@@ -117,6 +121,8 @@ jobs:
       BUILDER_REF: main
       PATCH_REPO: loopandlearn/customization
       PATCH_REF: main
+      TARGET_REPO: "org-bjorkert/LoopWorkspace"
+      TARGET_BRANCH: "main"
     steps:
       - name: Update this fork of the builder
         if: github.repository != env.BUILDER_REPO
@@ -152,39 +158,13 @@ jobs:
           ref: ${{ env.PATCH_REF }}
           path: patchsrc
 
-      - name: Find fork and branch
-        id: target
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
-          TARGET_REPO_INPUT: "org-bjorkert/LoopWorkspace"
-          TARGET_BRANCH_INPUT: "main"
-          OWNER: ${{ github.repository_owner }}
-        run: |
-          REPO="$TARGET_REPO_INPUT"
-          if [ -z "$REPO" ]; then
-            REPO="$OWNER/LoopWorkspace"
-          fi
-          BR="$TARGET_BRANCH_INPUT"
-          if [ -z "$BR" ]; then
-            BR=$(curl -fsSL -H "Authorization: Bearer $GH_PAT" \
-              "https://api.github.com/repos/$REPO" \
-              | python3 -c 'import json,sys; print(json.load(sys.stdin)["default_branch"])')
-          fi
-          if [ -z "$BR" ]; then
-            echo "::error::Could not find the branch to modify in $REPO"
-            exit 1
-          fi
-          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
-          echo "branch=$BR" >> "$GITHUB_OUTPUT"
-          echo "Modifying $BR in $REPO"
-
       - name: Get your LoopWorkspace fork
         id: fork
         uses: actions/checkout@v5
         with:
-          repository: ${{ steps.target.outputs.repo }}
+          repository: ${{ env.TARGET_REPO }}
           token: ${{ secrets.GH_PAT }}
-          ref: refs/heads/${{ steps.target.outputs.branch }}
+          ref: refs/heads/${{ env.TARGET_BRANCH }}
           path: target
           submodules: recursive
           fetch-depth: 1
@@ -192,20 +172,16 @@ jobs:
       - name: Compose selection from the form
         env:
           INPUTS_JSON: ${{ toJSON(inputs) }}
-          TARGET_REPO: ${{ steps.target.outputs.repo }}
-          TARGET_BRANCH: ${{ steps.target.outputs.branch }}
         run: python3 builder/scripts/selection.py builder/catalog.json target
 
       - name: Resolve selection
-        env:
-          BRANCH: ${{ steps.target.outputs.branch }}
         run: |
           set +e
           python3 builder/scripts/resolve.py \
             --catalog builder/catalog.json \
             --patch-source patchsrc \
             --workspace target \
-            --branch "$BRANCH" \
+            --branch "$TARGET_BRANCH" \
             --mode "$MODE" \
             --select "$SELECTION" \
             --state target/lnl-customizations.json \
@@ -219,8 +195,6 @@ jobs:
       - name: Commit patches to the branch
         if: env.MODE == 'set' && env.RESOLVE_RC == '0'
         working-directory: target
-        env:
-          BRANCH: ${{ steps.target.outputs.branch }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -240,16 +214,14 @@ jobs:
             exit 0
           fi
           git commit -q -m "Update customization patches"
-          git push origin "HEAD:refs/heads/$BRANCH"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
 
       - name: Update the My customizations form
-        if: always() && steps.fork.outcome == 'success' && github.event.repository.fork
+        if: always() && steps.fork.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
-          TARGET_REPO: ${{ steps.target.outputs.repo }}
-          TARGET_BRANCH: ${{ steps.target.outputs.branch }}
         run: |
           git -C target fetch -q --depth 1 origin "refs/heads/$TARGET_BRANCH"
           git -C target checkout -q -f FETCH_HEAD
           git -C target clean -fdq -- patches lnl-customizations.json
-          python3 builder/scripts/form.py builder/catalog.json target
+          python3 builder/scripts/form.py builder/catalog.json target --after-run
