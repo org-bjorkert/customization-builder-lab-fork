@@ -11,7 +11,7 @@ Cloud.
 2. Add a secret `GH_PAT` to your fork (or to an organization you have access to):
    a classic token with the `repo` and `workflow` scopes, the same kind the Loop build uses. `workflow` is needed because the build workflow files are edited.
 3. Open the Actions tab in your fork and enable workflows.
-4. Run **Setup (first time only)**. It reads which customizations you have, including those in the build workflow, and creates the form My customizations. It changes nothing in your LoopWorkspace fork.
+4. Run **Setup**. It reads which customizations you have, including those in the build workflow, and creates the form My customizations. It changes nothing in your LoopWorkspace fork.
    - `target_repo`: empty means `<your builder fork owner>/LoopWorkspace`. Otherwise give another fork as `owner/name`.
    - `target_branch`: the branch you build from. Defaults to `main`. Empty means the fork's default branch.
 5. Run **My customizations**, now and every time after that. What you have is already ticked.
