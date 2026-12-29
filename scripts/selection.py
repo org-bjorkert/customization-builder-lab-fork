@@ -1,20 +1,15 @@
 #!/usr/bin/env python3
-"""Turn the Run workflow form inputs into the SELECTION value.
+"""Turn the form My customizations into the SELECTION value.
 
-Usage: selection.py <catalog.json> [<LoopWorkspace checkout>]
+Usage: selection.py <catalog.json> <LoopWorkspace checkout>
 
 Reads the inputs as JSON from INPUTS_JSON and writes MODE (status or set) and
 SELECTION (comma-separated names in catalog order) to GITHUB_ENV.
 
-The form My customizations sends form_state, which says what was installed when
-the form was written. The branch is made to match its boxes, so unticked means
-removed. The run stops if the branch has changed since.
-
-The form Customize LoopWorkspace opens with empty boxes:
-
-- Ticked boxes: those customizations. Stops if an installed one is not ticked.
-- keep: what the builder installed on the branch, plus the customizations in the
-  LnL commands of the build workflows. Those commands are removed on publish.
+The branch is made to match the boxes, so unticked means removed. form_state says
+what was installed when the form was written, and the run stops if the branch has
+changed since. Customizations in the LnL commands of the build workflows count as
+installed; the commands are removed on publish.
 
 A customization is never left out quietly: anything that cannot be carried over
 stops the run before the branch is changed.
@@ -28,9 +23,6 @@ import re
 import sys
 
 import strip_lnl
-
-FORM_FIELDS = {"target_repo", "target_branch", "keep", "form_state"}
-USE_FORM = "Use the form My customizations, where the installed ones are already ticked."
 
 
 class Stop(Exception):
@@ -90,14 +82,17 @@ def current(catalog, target, repo, branch):
     return names, f"{len(names)} on {branch} in {repo} ({digest[:8]})"
 
 
-def compose_form(inputs, catalog, target, repo, branch):
-    """Return (mode, names, messages) for the form My customizations."""
+def compose(inputs, catalog, target, repo, branch):
+    """Return (mode, names, messages for the summary)."""
+    if "form_state" not in inputs:
+        raise Stop("This form has been replaced. Reload the Actions page and use My customizations. "
+                   "If it is not in the list, run Setup first.")
     names, state = current(catalog, target, repo, branch)
     if inputs["form_state"] != state:
         raise Stop("The branch has changed since the form was written. Reload the page with the form My "
                    "customizations, check the boxes and run again.")
     known = [e["name"] for e in catalog["customizations"]]
-    on = {k for k, v in inputs.items() if k not in FORM_FIELDS and str(v).lower() == "true"}
+    on = {k for k, v in inputs.items() if k != "form_state" and str(v).lower() == "true"}
     if on - set(known):
         raise Stop(f"No longer available: {', '.join(sorted(on - set(known)))}. Untick to go on without.")
     wanted = [n for n in known if n in on]
@@ -107,47 +102,8 @@ def compose_form(inputs, catalog, target, repo, branch):
         ("To add", [n for n in wanted if n not in names]),
         ("To remove", [n for n in names if n not in wanted]),
         ("To keep, with the latest patches", [n for n in wanted if n in names])) if n]
+    messages += [f"Commands to remove from {f}: {', '.join(n)}" for f, n in old_commands(target, catalog)[0].items()]
     return "set", wanted, messages
-
-
-def compose(inputs, catalog, target):
-    """Return (names, messages) for the form Customize LoopWorkspace. No names = status only."""
-    known = [e["name"] for e in catalog["customizations"]]
-    on = {k for k, v in inputs.items() if k not in FORM_FIELDS and str(v).lower() not in ("", "false", "none")}
-    keep = str(inputs.get("keep")).lower() == "true"
-    if on - set(known):
-        raise Stop(f"Not available in this builder: {', '.join(sorted(on - set(known)))}. "
-                   "Reload the Actions page to get the current form and run again.")
-    found, problems = old_commands(target, catalog)
-
-    if not keep and not on:
-        messages = [f"{f} has old customization commands for: {', '.join(n)}. Run with only keep ticked to move them here."
-                    for f, n in found.items()]
-        return [], messages + problems
-
-    check_commands({}, problems)
-    if not keep:
-        if found:
-            raise Stop("Your build workflow still has old customization commands. Run once with only keep "
-                       "ticked to move them here, then change the selection.")
-        dropped = [n for n in installed(target) if n not in on]
-        if dropped:
-            raise Stop(f"Installed but not ticked: {', '.join(dropped)}. {USE_FORM}")
-        return [n for n in known if n in on], []
-
-    check_commands(found, [])
-    before = installed(target)
-    gone = [n for n in before if n not in known]
-    if gone:
-        raise Stop(f"Installed but no longer available: {', '.join(gone)}. "
-                   + USE_FORM)
-    wanted = set(before).union(*found.values())
-    messages = [f"Moved from {f}: {', '.join(n)}" for f, n in found.items()]
-    if on:
-        messages.append(f"keep is ticked, so these boxes were ignored: {', '.join(n for n in known if n in on)}")
-    if not wanted:
-        messages.append("Nothing is installed on the branch, so there is nothing to keep.")
-    return [n for n in known if n in wanted], messages
 
 
 def report(text):
@@ -162,13 +118,8 @@ def main(argv):
         catalog = json.load(fh)
     inputs = json.loads(os.environ.get("INPUTS_JSON") or "{}")
     try:
-        target = argv[1] if len(argv) > 1 else "target"
-        if inputs.get("form_state"):
-            mode, names, messages = compose_form(inputs, catalog, target, os.environ["TARGET_REPO"],
-                                                 os.environ["TARGET_BRANCH"])
-        else:
-            names, messages = compose(inputs, catalog, target)
-            mode = "set" if names else "status"
+        mode, names, messages = compose(inputs, catalog, argv[1], os.environ.get("TARGET_REPO", ""),
+                                        os.environ.get("TARGET_BRANCH", ""))
     except Stop as exc:
         report(f"## Nothing was changed\n\n{exc}")
         print("::error::" + str(exc).replace("%", "%25").replace("\n", "%0A"))

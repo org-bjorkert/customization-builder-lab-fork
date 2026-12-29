@@ -11,12 +11,10 @@ Cloud.
 2. Add a secret `GH_PAT` to your fork (or to an organization you have access to):
    a classic token with the `repo` and `workflow` scopes, the same kind the Loop build uses. `workflow` is needed because the build workflow files are edited.
 3. Open the Actions tab in your fork and enable workflows.
-4. First run: **Customize LoopWorkspace**.
-   - If you already have customizations, tick only `keep`. Otherwise tick the ones you want.
+4. Run **Setup (first time only)**. It reads which customizations you have, including those in the build workflow, and creates the form My customizations. It changes nothing in your LoopWorkspace fork.
    - `target_repo`: empty means `<your builder fork owner>/LoopWorkspace`. Otherwise give another fork as `owner/name`.
-   - `target_branch`: an existing branch to modify. Defaults to `main`. Empty means the fork's default branch.
-   - All boxes empty: status only, nothing is written to your LoopWorkspace fork.
-5. After that: **My customizations**. This form is created by the first run, and what is installed is already ticked.
+   - `target_branch`: the branch you build from. Defaults to `main`. Empty means the fork's default branch.
+5. Run **My customizations**, now and every time after that. What you have is already ticked.
    - Tick to add, untick to remove. The branch is made to match the boxes. Unticking every box removes all customizations.
    - Run it without changing anything to get the latest patches, for example after Loop was updated.
    - If GitHub refuses the run, the form is old. Reload the page and try again.
@@ -27,15 +25,15 @@ Cloud.
 
 A failed selection pushes nothing.
 
-To see new customizations in the list, use **Sync fork** on your builder fork. The form My customizations is written again within a minute or so. Choose **Update branch** if GitHub asks. **Discard commits** removes the form until the next run, but not your customizations.
+To see new customizations in the list, use **Sync fork** on your builder fork. Setup then runs by itself and updates the form within a minute or so. Choose **Update branch** if GitHub asks. **Discard commits** removes the form, but not your customizations; run Setup to get it back.
 
-To customize another repository or branch, run Customize LoopWorkspace with that `target_repo` and `target_branch`. My customizations is then for that branch.
+To customize another repository or branch, run Setup with that `target_repo` and `target_branch`. My customizations is then for that branch.
 
 ## Moving from customizations in the build workflow
 
-If `build_loop.yml` or `build_loop_auto.yml` on the branch has the Loop and Learn commands (`CustomizationSelect.sh` with names, or `curl` of a patch from `loopandlearn/customization`), run once with only `keep` ticked. The customizations in those commands are installed as patches and the commands are removed, so nothing is applied twice.
+If `build_loop.yml` or `build_loop_auto.yml` on the branch has the Loop and Learn commands (`CustomizationSelect.sh` with names, or `curl` of a patch from `loopandlearn/customization`), Setup ticks those customizations in the form. The first run of My customizations installs the ticked ones as patches and removes the commands, so nothing is applied twice.
 
-The run stops without changing anything if a customization is not available here, if a command is not recognized, or if the two workflow files list different customizations. The job summary says which line to look at. Ticking boxes in Customize LoopWorkspace is refused until the commands are moved.
+Setup stops if a customization is not available here, if a command is not recognized, or if the two workflow files list different customizations. The job summary says which line to look at.
 
 ## What the workflow changes on the branch
 
@@ -70,13 +68,13 @@ Other files in `patches/` are yours and are never changed. The trial applies the
 
 ## How the form My customizations works
 
-`.github/workflows/my-customizations.yml` exists only in your fork, so a sync with upstream does not conflict with it. It is written by `scripts/form.py` at the end of each run, and by the workflow **Refresh form** when a sync changes the list. Both read what is installed from the branch.
+`.github/workflows/my-customizations.yml` exists only in your fork, so a sync with upstream does not conflict with it. `scripts/form.py` writes it in Setup and at the end of each run. Setup also runs by itself when a sync changes the list. Both read what is installed from the branch.
 
 `form_state` says what was installed when the form was written. It has a single value, so GitHub refuses a form from an old browser tab, and a run stops if the branch was changed in another way since.
 
 ## Development
 
-`scripts/make_workflow.py` generates `customize.yml` and `refresh-form.yml` from `catalog.json`. Run it after changing the catalog; `--check` fails if a workflow is out of date. Set `BUILDER_REPO` to generate them for a test copy of this repository.
+`scripts/make_workflow.py` generates `customize.yml` (Setup) and holds the template for My customizations. Run it after changing the template; `--check` fails if `customize.yml` is out of date. The boxes come from `catalog.json` when the form is written. Set `BUILDER_REPO` to generate the workflow for a test copy of this repository.
 
 `python3 tests/test_selection.py` checks the form and migration logic in under a second. `tests/test_resolve.sh` checks patch resolution and needs a scratch checkout.
 
