@@ -31,7 +31,7 @@ jobs:
       PATCH_REPO: loopandlearn/customization
       PATCH_REF: main
       TARGET_REPO: "org-bjorkert/LoopWorkspace"
-      TARGET_BRANCH: "old-commands"
+      TARGET_BRANCH: "main"
     steps:
       - name: Update this fork of the builder
         if: github.repository != env.BUILDER_REPO
