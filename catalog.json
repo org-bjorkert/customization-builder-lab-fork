@@ -358,6 +358,16 @@
           "file": "remote_carb_edit/remote_carb_edit.patch"
         }
       ]
+    },
+    {
+      "name": "lab_new",
+      "title": "Lab: brand new",
+      "notes": [],
+      "variants": [
+        {
+          "file": "no_auth/no_auth.patch"
+        }
+      ]
     }
   ]
 }
