@@ -105,11 +105,6 @@ on:
         required: false
         default: false
         description: "Remote Carb Delete and Edit from LoopFollow"
-      lab_new:
-        type: boolean
-        required: false
-        default: false
-        description: "Lab: brand new"
 
 permissions:
   contents: read
