@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Keep the form My customizations in the user's builder fork up to date.
+"""Write the workflows Customize and Refresh in the user's builder fork.
 
 Usage:
-  form.py --find-target                             give the repo and branch the form is for
-  form.py <catalog.json> <LoopWorkspace checkout>   write the form if it differs
+  form.py --find-target                             read the Setup form, give repo and branch
+  form.py <catalog.json> <LoopWorkspace checkout>   write the workflows if they differ
   ... --after-run                                   the same, with problems as warnings
 
-The form is a workflow file that exists only in the fork, so a sync with
-upstream never touches it. Needs gh with GH_TOKEN, and GITHUB_REPOSITORY.
+The two workflow files exist only in the fork, so a sync with upstream never
+touches them. Needs gh with GH_TOKEN, and GITHUB_REPOSITORY.
 """
 
 import base64
@@ -27,9 +27,9 @@ def api(*args):
     return subprocess.run(["gh", "api", *args], capture_output=True, text=True)
 
 
-def read_form(repo):
-    """Return (text, sha) of the form in the fork, or ("", None)."""
-    res = api(f"repos/{repo}/contents/{make_workflow.FORM}?ref={BRANCH}")
+def read(repo, path):
+    """Return (text, sha) of a file in the fork, or ("", None)."""
+    res = api(f"repos/{repo}/contents/{path}?ref={BRANCH}")
     if res.returncode:
         if "HTTP 404" in res.stderr:
             return "", None
@@ -38,47 +38,45 @@ def read_form(repo):
     return base64.b64decode(data["content"]).decode("utf-8"), data["sha"]
 
 
-def target_of(text):
-    """The (repo, branch) an existing form is for."""
-    values = [re.search(rf'^      {key}: (".*")$', text, re.M) for key in ("TARGET_REPO", "TARGET_BRANCH")]
-    return tuple(json.loads(v.group(1)) for v in values) if all(values) else None
-
-
 def boxes(text):
     return set(re.findall(r"^      (\w+):\n        type: boolean$", text, re.M))
 
 
-def find_target(repo):
-    """The target from the Setup form, or on a sync the one the existing form is for."""
-    form = os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch" and target_of(read_form(repo)[0])
-    name, branch = form or (os.environ.get("TARGET_REPO_INPUT"), os.environ.get("TARGET_BRANCH_INPUT"))
-    name = name or f"{os.environ['OWNER']}/LoopWorkspace"
-    res = api(f"repos/{name}", "--jq", ".default_branch")
-    if res.returncode:
-        raise selection.Stop(f"{name} could not be read. Check that GH_PAT is set in this fork and still valid. If your "
-                             "LoopWorkspace fork has another name or owner, run Setup and fill in target_repo.")
-    branch = branch or res.stdout.strip()
-    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-        fh.write(f"repo={name}\nbranch={branch}\n")
-    print(f"The form is for {branch} in {name}")
-
-
-def update(repo, catalog, target):
-    names, state = selection.current(catalog, target, os.environ["TARGET_REPO"], os.environ["TARGET_BRANCH"])
-    text = make_workflow.render_form(catalog, names, state, os.environ["TARGET_REPO"], os.environ["TARGET_BRANCH"])
-    old, sha = read_form(repo)
+def write(repo, path, text):
+    """Write a file in the fork if it differs. Returns the text it had."""
+    old, sha = read(repo, path)
     if text != old:
-        args = ["-f", "message=Update the My customizations form", "-f", f"branch={BRANCH}",
+        args = ["-f", f"message=Update {os.path.basename(path)}", "-f", f"branch={BRANCH}",
                 "-f", "content=" + base64.b64encode(text.encode("utf-8")).decode("ascii")]
         if sha:
             args += ["-f", f"sha={sha}"]
-        res = api("--method", "PUT", f"repos/{repo}/contents/{make_workflow.FORM}", *args)
+        res = api("--method", "PUT", f"repos/{repo}/contents/{path}", *args)
         if res.returncode:
             raise RuntimeError(res.stderr.strip())
-    print("Form written" if text != old else "Form is up to date")
+    print(f"{os.path.basename(path)}: {'written' if text != old else 'up to date'}")
+    return old
+
+
+def find_target():
+    name = os.environ.get("TARGET_REPO_INPUT") or f"{os.environ['OWNER']}/LoopWorkspace"
+    res = api(f"repos/{name}", "--jq", ".default_branch")
+    if res.returncode:
+        raise selection.Stop(f"{name} could not be read. Check that GH_PAT is set in this fork and still valid. If your "
+                             "LoopWorkspace fork has another name or owner, fill in target_repo.")
+    branch = os.environ.get("TARGET_BRANCH_INPUT") or res.stdout.strip()
+    with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+        fh.write(f"TARGET_REPO={name}\nTARGET_BRANCH={branch}\n")
+    print(f"Using {branch} in {name}")
+
+
+def update(repo, catalog, target):
+    where = os.environ["TARGET_REPO"], os.environ["TARGET_BRANCH"]
+    names, state = selection.current(catalog, target, *where)
+    write(repo, make_workflow.REFRESH, make_workflow.render_refresh(*where))
+    old = write(repo, make_workflow.FORM, make_workflow.render_form(catalog, names, state, *where))
     link = f"https://github.com/{repo}/actions/workflows/{os.path.basename(make_workflow.FORM)}"
     new = [e["title"] for e in catalog["customizations"] if old and e["name"] not in boxes(old)]
-    lines = ["### Next", "", f"Open [My customizations]({link}) and choose Run workflow. "
+    lines = ["### Next", "", f"Open [Customize]({link}) and choose Run workflow. It is for `{where[1]}` in {where[0]}. "
              f"What you have now is already ticked: {', '.join(names) or 'nothing'}."]
     lines += [f"- New in the list: {title}" for title in new]
     selection.report("\n".join(lines))
@@ -89,12 +87,12 @@ def main(argv):
     after_run = "--after-run" in argv
     try:
         if argv == ["--find-target"]:
-            find_target(repo)
+            find_target()
         else:
             with open(argv[0], encoding="utf-8") as fh:
                 update(repo, json.load(fh), argv[1])
     except (selection.Stop, RuntimeError, ValueError) as exc:
-        text = "The form My customizations was not updated."
+        text = "Customize was not updated."
         print(f"::{'warning' if after_run else 'error'}::{text} " + str(exc).replace("%", "%25").replace("\n", "%0A"))
         selection.report(f"> {text}" if after_run else f"## {text}\n\n{exc}")
         return 0 if after_run else 1

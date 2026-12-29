@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the form My customizations into the SELECTION value.
+"""Turn the form Customize into the SELECTION value.
 
 Usage: selection.py <catalog.json> <LoopWorkspace checkout>
 
@@ -85,12 +85,11 @@ def current(catalog, target, repo, branch):
 def compose(inputs, catalog, target, repo, branch):
     """Return (mode, names, messages for the summary)."""
     if "form_state" not in inputs:
-        raise Stop("This form has been replaced. Reload the Actions page and use My customizations. "
-                   "If it is not in the list, run Setup first.")
+        raise Stop("This form has been replaced. Reload the Actions page and run Setup, then Customize.")
     names, state = current(catalog, target, repo, branch)
     if inputs["form_state"] != state:
-        raise Stop("The branch has changed since the form was written. Reload the page with the form My "
-                   "customizations, check the boxes and run again.")
+        raise Stop("The branch has changed since the form was written. Reload the Customize page, "
+                   "check the boxes and run again.")
     known = [e["name"] for e in catalog["customizations"]]
     on = {k for k, v in inputs.items() if k != "form_state" and str(v).lower() == "true"}
     if on - set(known):

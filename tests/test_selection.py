@@ -96,10 +96,14 @@ class Compose(unittest.TestCase):
         self.install("no_auth", "profiles")
         inputs, text = self.form()
         self.assertEqual(text.count("default: true"), 2)
-        self.assertEqual(form.target_of(text), ("me/LoopWorkspace", "main"))
+        self.assertIn('TARGET_REPO: "me/LoopWorkspace"\n      TARGET_BRANCH: "main"\n', text)
         self.assertEqual(self.submit(inputs), ("set", ["no_auth", "profiles"]))
         self.assertEqual(self.submit({**inputs, "now_line": True, "no_auth": False}), ("set", ["now_line", "profiles"]))
         self.assertEqual(self.submit({**inputs, "profiles": False, "no_auth": False}), ("set", []))
+
+    def test_no_placeholder_is_left(self):
+        for text in (self.form()[1], make_workflow.render_refresh("me/LoopWorkspace", "main")):
+            self.assertNotIn("@@", text)
 
     def test_old_form_stops(self):
         self.install("no_auth")
