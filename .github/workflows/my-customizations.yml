@@ -16,9 +16,9 @@ on:
         description: "Installed now. If the run is refused, reload this page and try again"
         type: choice
         required: true
-        default: "4 on main in org-bjorkert/LoopWorkspace (ee209ea3)"
+        default: "3 on main in org-bjorkert/LoopWorkspace (69b640c0)"
         options:
-          - "4 on main in org-bjorkert/LoopWorkspace (ee209ea3)"
+          - "3 on main in org-bjorkert/LoopWorkspace (69b640c0)"
       # One box per customization, in catalog order
       future_carbs_4h:
         type: boolean
@@ -88,7 +88,7 @@ on:
       basal_lock:
         type: boolean
         required: false
-        default: true
+        default: false
         description: "Basal Lock"
       negative_insulin:
         type: boolean
