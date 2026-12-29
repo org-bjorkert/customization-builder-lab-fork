@@ -16,9 +16,9 @@ on:
         description: "Installed now. If the run is refused, reload this page and try again"
         type: choice
         required: true
-        default: "3 on old-commands in org-bjorkert/LoopWorkspace (0f1d46f3)"
+        default: "3 on main in org-bjorkert/LoopWorkspace (c8f2185d)"
         options:
-          - "3 on old-commands in org-bjorkert/LoopWorkspace (0f1d46f3)"
+          - "3 on main in org-bjorkert/LoopWorkspace (c8f2185d)"
       # One box per customization, in catalog order
       future_carbs_4h:
         type: boolean
@@ -48,7 +48,7 @@ on:
       now_line:
         type: boolean
         required: false
-        default: true
+        default: false
         description: "(Included in dev) Add now line to charts"
       lnl_icon:
         type: boolean
@@ -88,7 +88,7 @@ on:
       basal_lock:
         type: boolean
         required: false
-        default: false
+        default: true
         description: "Basal Lock"
       negative_insulin:
         type: boolean
@@ -122,7 +122,7 @@ jobs:
       PATCH_REPO: loopandlearn/customization
       PATCH_REF: main
       TARGET_REPO: "org-bjorkert/LoopWorkspace"
-      TARGET_BRANCH: "old-commands"
+      TARGET_BRANCH: "main"
     steps:
       - name: Update this fork of the builder
         if: github.repository != env.BUILDER_REPO
